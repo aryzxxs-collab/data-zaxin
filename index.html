@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simpan Data - Zaxin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --glass-bg: rgba(255,255,255,0.06);
+      --accent: #7C5CFF;
+      --success: #00b894;
+      --danger: #ff7675;
+      --glass-border: rgba(255,255,255,0.08);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{
+      background: radial-gradient(ellipse at bottom, #071028 0%, #02060b 40%), linear-gradient(90deg,#07102755, #00112944);
+      color:#e6eef8;
+    }
+    .matrix{position:fixed;inset:0;z-index:0;pointer-events:none;mix-blend-mode:screen;opacity:0.18;
+      background-image:linear-gradient(180deg,transparent 60%, rgba(0,0,0,0.3)),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 30px);
+      animation:moveBg 12s linear infinite;}
+    @keyframes moveBg{from{background-position:0 0}to{background-position:1024px 0}}
+    .container{position:relative;z-index:2;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px}
+    .card{width:100%;max-width:520px;padding:28px;border-radius:14px;background:var(--glass-bg);backdrop-filter: blur(10px);border:1px solid var(--glass-border);box-shadow:0 8px 30px rgba(3,8,15,0.6)}
+    h1{margin:0 0 8px;font-weight:700;letter-spacing:-0.5px}
+    p.lead{margin:0 0 18px;opacity:0.85}
+    .input{display:block;width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:inherit;margin-bottom:12px;font-size:15px}
+    .btn{display:inline-block;padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+    .btn-primary{background:linear-gradient(90deg,var(--accent),#5bb2ff);color:#021029}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:inherit;margin-left:6px}
+    .link{color:#bcd9ff;text-decoration:underline;cursor:pointer}
+    .muted{opacity:0.65}
+    .banner{padding:10px 14px;border-radius:10px;margin-bottom:12px}
+    .banner.success{background:rgba(0,184,148,0.12);border:1px solid rgba(0,184,148,0.18);color:var(--success)}
+    .form-block{padding:18px;border-radius:12px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);backdrop-filter: blur(6px)}
+    textarea.input{min-height:84px;resize:vertical}
+    .list{max-height:320px;overflow:auto;margin-top:12px}
+    .item{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:10px;margin-bottom:8px;border:1px solid rgba(255,255,255,0.02);background:rgba(255,255,255,0.01)}
+    .item .meta{font-size:12px;opacity:0.65}
+    .checkbox{appearance:none;width:18px;height:18px;border-radius:4px;border:1px solid rgba(255,255,255,0.12);display:none}
+    .checkbox:checked{background:linear-gradient(90deg,var(--accent),#5bb2ff)}
+    .top-left{position:absolute;top:20px;left:20px;z-index:5}
+    .top-right{position:absolute;top:20px;right:20px;z-index:5;display:flex}
+    .bottom-right{position:fixed;bottom:20px;right:20px;z-index:10}
+  </style>
+</head>
+<body>
+  <div class="matrix"></div>
+  <div class="container">
+    <div class="card" id="card">
+      <div id="root"></div>
+    </div>
+  </div>
+
+  <!-- Tombol musik -->
+  <div class="bottom-right">
+    <button id="btnMusic" class="btn btn-primary">Play music</button>
+  </div>
+
+  <!-- Elemen audio -->
+  <audio id="bgMusic" src="https://files.catbox.moe/n524dh.mp4"></audio>
+
+  <script>
+    const STORAGE_USERS = 'sd_users';
+    const STORAGE_DATA_PREFIX = 'sd_data_';
+
+    // default akun
+    function ensureDefaultUser(){
+      const users = JSON.parse(localStorage.getItem(STORAGE_USERS) || '{}');
+      if(!users.zaxin){ users.zaxin = 'zaxin117'; localStorage.setItem(STORAGE_USERS, JSON.stringify(users)); }
+    }
+    ensureDefaultUser();
+
+    const root = document.getElementById('root');
+
+    // =============== LOGIN & REGISTER ===============
+    function showLogin(message){
+      root.innerHTML = `
+        <h1>Login</h1>
+        ${message? `<div class="banner">${message}</div>`:''}
+        <input id="loginUser" class="input" placeholder="Username">
+        <input id="loginPass" type="password" class="input" placeholder="Password">
+        <button id="btnLogin" class="btn btn-primary">Login</button>
+        <p class="muted">tidak punya akun? <span id="toReg" class="link">regist</span></p>
+      `;
+      document.getElementById('btnLogin').onclick=handleLogin;
+      document.getElementById('toReg').onclick=()=>showRegister();
+    }
+
+    function showRegister(){
+      root.innerHTML=`
+        <h1>Register</h1>
+        <input id="regUser" class="input" placeholder="Username">
+        <input id="regPass" type="password" class="input" placeholder="Password">
+        <button id="btnCreate" class="btn btn-primary">Create account</button>
+        <div id="regMessage"></div>
+      `;
+      document.getElementById('btnCreate').onclick=handleRegister;
+    }
+
+    function showApp(username){
+      document.body.insertAdjacentHTML('beforeend',`
+        <div class="top-left"><button id="btnBack" class="btn btn-ghost">Back</button></div>
+        <div class="top-right">
+          <button id="btnSelect" class="btn btn-ghost">Pilih</button>
+        </div>`);
+      root.innerHTML=`
+        <h1>Halo, ${username}</h1>
+        <div class="form-block">
+          <textarea id="noteText" class="input" placeholder="contoh: besok ulang tahun ku"></textarea>
+          <input id="noteDate" class="input" placeholder="contoh: 30 april 2011">
+          <button id="btnSave" class="btn btn-primary">Save</button>
+          <div id="saveMessage"></div>
+        </div>
+        <div class="list" id="listArea"></div>
+      `;
+      document.getElementById('btnSave').onclick=()=>saveNote(username);
+      document.getElementById('btnBack').onclick=()=>{location.reload();};
+      document.getElementById('btnSelect').onclick=()=>toggleSelect(username);
+      renderList(username);
+    }
+
+    function handleLogin(){
+      const u=document.getElementById('loginUser').value.trim();
+      const p=document.getElementById('loginPass').value;
+      const users=JSON.parse(localStorage.getItem(STORAGE_USERS)||'{}');
+      if(users[u]&&users[u]===p){showApp(u);} else {showLogin('Username atau password salah');}
+    }
+
+    function handleRegister(){
+      const u=document.getElementById('regUser').value.trim();
+      const p=document.getElementById('regPass').value;
+      const msg=document.getElementById('regMessage');
+      if(!u||!p){msg.innerHTML='<div class="banner">Isi semua field</div>';return;}
+      const users=JSON.parse(localStorage.getItem(STORAGE_USERS)||'{}');
+      if(users[u]){msg.innerHTML='<div class="banner">Username sudah ada</div>';return;}
+      users[u]=p; localStorage.setItem(STORAGE_USERS,JSON.stringify(users));
+      msg.innerHTML='<div class="banner success">Succesfully Created Account ✅</div>';
+      setTimeout(()=>showLogin(),1000);
+    }
+
+    // =============== CATATAN ===============
+    function saveNote(user){
+      const t=document.getElementById('noteText').value.trim();
+      const d=document.getElementById('noteDate').value.trim();
+      if(!t){document.getElementById('saveMessage').innerHTML='<div class="banner">Catatan wajib diisi</div>';return;}
+      const key=STORAGE_DATA_PREFIX+user;
+      const list=JSON.parse(localStorage.getItem(key)||'[]');
+      list.unshift({id:Date.now(),text:t,date:d});
+      localStorage.setItem(key,JSON.stringify(list));
+      document.getElementById('noteText').value='';
+      document.getElementById('noteDate').value='';
+      renderList(user);
+    }
+
+    function renderList(user,selectMode=false){
+      const key=STORAGE_DATA_PREFIX+user;
+      const list=JSON.parse(localStorage.getItem(key)||'[]');
+      const area=document.getElementById('listArea');
+      if(list.length===0){area.innerHTML='<div class="muted">Belum ada data</div>';return;}
+      area.innerHTML='';
+      list.forEach(i=>{
+        area.innerHTML+=`
+          <div class="item">
+            <input type="checkbox" class="checkbox" data-id="${i.id}" ${selectMode?'style="display:block"':''}>
+            <div><strong>${i.text}</strong><div class="meta">${i.date||''}</div></div>
+          </div>`;
+      });
+    }
+
+    function toggleSelect(user){
+      const btn=document.getElementById('btnSelect');
+      const topRight=document.querySelector('.top-right');
+      if(btn.innerText==='Pilih'){
+        btn.innerText='Hapus';
+        const cancel=document.createElement('button');
+        cancel.innerText='Batal'; cancel.className='btn btn-ghost'; cancel.id='btnCancel';
+        topRight.appendChild(cancel);
+        renderList(user,true);
+        cancel.onclick=()=>{
+          btn.innerText='Pilih'; cancel.remove(); renderList(user,false);
+        };
+      } else {
+        const checks=document.querySelectorAll('.checkbox:checked');
+        if(checks.length===0){alert('Pilih data dulu');return;}
+        const key=STORAGE_DATA_PREFIX+user;
+        let list=JSON.parse(localStorage.getItem(key)||'[]');
+        const ids=[...checks].map(c=>parseInt(c.dataset.id));
+        list=list.filter(x=>!ids.includes(x.id));
+        localStorage.setItem(key,JSON.stringify(list));
+        btn.innerText='Pilih';
+        document.getElementById('btnCancel').remove();
+        renderList(user,false);
+      }
+    }
+
+    // =============== MUSIK ===============
+    const music=document.getElementById('bgMusic');
+    const btnMusic=document.getElementById('btnMusic');
+    let isPlaying=false;
+
+    btnMusic.onclick=()=>{
+      if(isPlaying){
+        music.pause();
+        btnMusic.innerText="Play music";
+        isPlaying=false;
+      }else{
+        music.play();
+        btnMusic.innerText="Pause music";
+        isPlaying=true;
+      }
+    };
+
+    showLogin();
+  </script>
+</body>
+</html>
